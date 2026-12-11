@@ -90,9 +90,9 @@ describe("ide-ruby runtime and gem environment", () => {
     await lumine.packages.deactivatePackage("ide-ruby");
     removeProject(fixture.rootPath);
   });
-  it("skips directories on PATH", () => {
+  it("skips directories on PATH", async () => {
     fs.mkdirSync(path.join(fixture.rootPath, "ruby"));
-    expect(findOnPath("ruby", { PATH: fixture.rootPath })).toBeNull();
+    expect(await findOnPath("ruby", { PATH: fixture.rootPath })).toBeNull();
   });
   it("rejects invalid explicit paths", async () => {
     await expectAsync(

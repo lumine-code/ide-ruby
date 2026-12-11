@@ -21,7 +21,7 @@ rescue LoadError => error
 end
 puts JSON.generate({ gemPaths: Gem.path, bindir: RbConfig::CONFIG['bindir'] })`;
 
-exports.resolveLiveRuntime = (env = process.env) => {
+exports.resolveLiveRuntime = async (env = process.env) => {
   // Finding installed tools must not opt a local spec run into launching them.
   if (
     !env.REQUIRE_RUBY_LSP &&
@@ -30,7 +30,7 @@ exports.resolveLiveRuntime = (env = process.env) => {
   )
     return null;
   const server = require("../../lib/server");
-  const runtime = env.RUBY_LSP_RUBY_PATH || findOnPath("ruby", env);
+  const runtime = env.RUBY_LSP_RUBY_PATH || (await findOnPath("ruby", env));
   const required = env.REQUIRE_RUBY_LSP || env.REQUIRE_RUBY_MANAGED_INSTALL;
   const message = "CI requires Ruby, Bundler, Ruby LSP and the fixture's RuboCop gems.";
   if (!runtime) {

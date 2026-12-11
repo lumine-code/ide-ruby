@@ -1,7 +1,5 @@
 const { createProject, prepareProject, removeProject, position } = require("./helpers/project");
 const { resolveLiveRuntime } = require("./helpers/live-runtime");
-const runtime = resolveLiveRuntime();
-const liveSuite = runtime ? describe : xdescribe;
 const until = async (check, label) => {
   const deadline = Date.now() + 90000;
   while (Date.now() < deadline) {
@@ -12,9 +10,13 @@ const until = async (check, label) => {
   throw new Error(`${label} timed out`);
 };
 
-liveSuite("ide-ruby actual editor service routing", () => {
-  let fixture, editor, paths, service;
+describe("ide-ruby actual editor service routing", () => {
+  let runtime, fixture, editor, paths, service;
+  beforeAll(async () => {
+    runtime = await resolveLiveRuntime();
+  }, 45000);
   beforeEach(async () => {
+    if (!runtime) pending("The Ruby LSP prerequisites are not available or enabled.");
     jasmine.useRealClock();
     fixture = createProject();
     paths = lumine.project.getPaths();
@@ -30,6 +32,7 @@ liveSuite("ide-ruby actual editor service routing", () => {
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.ruby"));
   }, 180000);
   afterEach(async () => {
+    if (!fixture) return;
     editor?.destroy();
     for (const name of ["ide-ruby", "ide", "language-ruby"])
       await lumine.packages.deactivatePackage(name);

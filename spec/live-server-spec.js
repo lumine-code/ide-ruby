@@ -6,12 +6,13 @@ const {
   exerciseDiagnosticEdits,
   exerciseUnicodeRename,
 } = require("./helpers/exercise-server");
-const runtime = resolveLiveRuntime();
-const liveSuite = runtime ? describe : xdescribe;
-
-liveSuite("ide-ruby real Ruby LSP protocol", () => {
-  let fixture, client, registration;
+describe("ide-ruby real Ruby LSP protocol", () => {
+  let runtime, fixture, client, registration;
+  beforeAll(async () => {
+    runtime = await resolveLiveRuntime();
+  }, 45000);
   beforeEach(async () => {
+    if (!runtime) pending("The Ruby LSP prerequisites are not available or enabled.");
     jasmine.useRealClock();
     fixture = createProject();
     const main = (await lumine.packages.activatePackage("ide-ruby")).mainModule;
@@ -36,6 +37,7 @@ liveSuite("ide-ruby real Ruby LSP protocol", () => {
     expect(result.capabilities.callHierarchyProvider).toBeUndefined();
   }, 180000);
   afterEach(async () => {
+    if (!fixture) return;
     await client?.stop();
     registration?.dispose();
     for (const key of ["rubyPath", "serverPath", "inlayHints"])
