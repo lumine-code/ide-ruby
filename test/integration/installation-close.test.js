@@ -21,10 +21,7 @@ describe("Ruby installation process retirement", () => {
     t.mock.method(
       global,
       "fetch",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         ok: true,
         json: async () => ({ version: "0.26.11", sha: "a".repeat(64) }),
       }),
@@ -34,10 +31,7 @@ describe("Ruby installation process retirement", () => {
     t.mock.method(
       server,
       "resolveRuby",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         data: {
           command: "controlled-ruby",
           gemPaths: [],

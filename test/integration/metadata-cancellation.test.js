@@ -26,14 +26,7 @@ describe("Ruby metadata request lifetime", () => {
     await lumine.packages.deactivatePackage("ide");
   });
   it("does not fetch for an already cancelled API", async (t) => {
-    const fetch = t.mock.method(
-      global,
-      "fetch",
-      (
-        (value) => async () =>
-          value
-      )(response(metadata)),
-    );
+    const fetch = t.mock.method(global, "fetch", globalThis.mockResult.async(response(metadata)));
     controller.abort(new Error("cancelled lookup"));
     await assert.rejects(server.latestServerVersion({ signal: controller.signal }), {
       message: "cancelled lookup",
@@ -42,14 +35,7 @@ describe("Ruby metadata request lifetime", () => {
   });
   it("rejects a fetch completing after cancellation", async (t) => {
     const held = deferred();
-    t.mock.method(
-      global,
-      "fetch",
-      (
-        (value) => () =>
-          value
-      )(held.promise),
-    );
+    t.mock.method(global, "fetch", globalThis.mockResult.value(held.promise));
     const pending = server.latestServerVersion({ signal: controller.signal });
     controller.abort(new Error("cancelled fetch"));
     held.resolve(response(metadata));
@@ -61,10 +47,7 @@ describe("Ruby metadata request lifetime", () => {
     t.mock.method(
       global,
       "fetch",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         ok: true,
         json() {
           reading = true;
@@ -85,18 +68,12 @@ describe("Ruby metadata request lifetime", () => {
     const deadline = t.mock.method(
       AbortSignal,
       "timeout",
-      (
-        (value) => () =>
-          value
-      )(timeout.signal),
+      globalThis.mockResult.value(timeout.signal),
     );
     t.mock.method(
       global,
       "fetch",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         ok: true,
         json() {
           reading = true;
@@ -115,10 +92,7 @@ describe("Ruby metadata request lifetime", () => {
     const fetch = t.mock.method(
       global,
       "fetch",
-      (
-        (value) => async () =>
-          value
-      )({ ok: false, status: 503 }),
+      globalThis.mockResult.async({ ok: false, status: 503 }),
     );
     await assert.rejects(server.latestServerVersion({ signal: controller.signal }), {
       message: /HTTP 503/,
@@ -131,12 +105,7 @@ describe("Ruby metadata request lifetime", () => {
     await assert.rejects(server.latestServerVersion({ signal: controller.signal }), {
       message: "network offline",
     });
-    fetch.mock.mockImplementation(
-      (
-        (value) => async () =>
-          value
-      )(response({ version, sha: "bad" })),
-    );
+    fetch.mock.mockImplementation(globalThis.mockResult.async(response({ version, sha: "bad" })));
     await assert.rejects(server.latestServerVersion({ signal: controller.signal }), {
       message: /invalid/,
     });
@@ -147,10 +116,7 @@ describe("Ruby metadata request lifetime", () => {
     t.mock.method(
       server,
       "resolveRuby",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         data: {
           command: process.execPath,
           version: "3.3.0",
@@ -164,10 +130,7 @@ describe("Ruby metadata request lifetime", () => {
     t.mock.method(
       global,
       "fetch",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         ok: true,
         json() {
           reading = true;

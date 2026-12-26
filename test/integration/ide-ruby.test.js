@@ -210,10 +210,7 @@ describe("ide-ruby runtime and gem environment", () => {
     t.mock.method(
       server,
       "resolveRuby",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         path: process.execPath,
         kind: "executable",
         data: {
@@ -252,10 +249,7 @@ describe("ide-ruby runtime and gem environment", () => {
     t.mock.method(
       server,
       "resolveRuby",
-      (
-        (value) => async () =>
-          value
-      )({
+      globalThis.mockResult.async({
         path: process.execPath,
         kind: "executable",
         data: {},

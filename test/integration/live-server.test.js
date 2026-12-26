@@ -117,41 +117,46 @@ describe("ide-ruby real Ruby LSP protocol", () => {
       assert.equal(prepared.end.character, character + 10);
     },
   );
-  if (process.env.REQUIRE_RUBY_MANAGED_INSTALL)
-    it(
-      "installs verified gems into fresh staging and launches the actual managed copy",
-      { timeout: 600000 },
-      async (t) => {
-        if (!runtime) return t.skip("The Ruby LSP prerequisites are not available or enabled.");
+  it(
+    "installs verified gems into fresh staging and launches the actual managed copy",
+    {
+      timeout: 600000,
+      skip:
+        !process.env.REQUIRE_RUBY_MANAGED_INSTALL &&
+        process.env.LUMINE_TEST_MANAGED_INSTALL !== "1" &&
+        "Set LUMINE_TEST_MANAGED_INSTALL=1 to download and install the Ruby LSP gems.",
+    },
+    async (t) => {
+      if (!runtime) return t.skip("The Ruby LSP prerequisites are not available or enabled.");
+      await client.stop();
+      const managed = createProject();
+      try {
+        await lumine.packages.activatePackage("ide");
+        const service = lumine.packages.getActivePackage("ide").mainModule.provideIde();
+        await service.uninstallServer("ide-ruby");
+        const installed = await service.installServer("ide-ruby", {
+          version: process.env.RUBY_LSP_VERSION || "0.26.11",
+        });
+        assert.equal(installed.version, process.env.RUBY_LSP_VERSION || "0.26.11");
+        const managedServer = service.managedServer("ide-ruby");
+        assert.ok(managedServer.modulePath);
+        lumine.config.set("ide-ruby.serverPath", "");
+        await client.start(managedServer);
+        client.open(fixture.uri, "ruby", fixture.text);
+        const symbols = await client.request("textDocument/documentSymbol", {
+          textDocument: { uri: fixture.uri },
+        });
+        assert.equal(
+          symbols.some(({ name }) => name === "Calculator"),
+          true,
+        );
+      } finally {
         await client.stop();
-        const managed = createProject();
-        try {
-          await lumine.packages.activatePackage("ide");
-          const service = lumine.packages.getActivePackage("ide").mainModule.provideIde();
-          await service.uninstallServer("ide-ruby");
-          const installed = await service.installServer("ide-ruby", {
-            version: process.env.RUBY_LSP_VERSION || "0.26.11",
-          });
-          assert.equal(installed.version, process.env.RUBY_LSP_VERSION || "0.26.11");
-          const managedServer = service.managedServer("ide-ruby");
-          assert.ok(managedServer.modulePath);
-          lumine.config.set("ide-ruby.serverPath", "");
-          await client.start(managedServer);
-          client.open(fixture.uri, "ruby", fixture.text);
-          const symbols = await client.request("textDocument/documentSymbol", {
-            textDocument: { uri: fixture.uri },
-          });
-          assert.equal(
-            symbols.some(({ name }) => name === "Calculator"),
-            true,
-          );
-        } finally {
-          await client.stop();
-          const service = lumine.packages.getActivePackage("ide")?.mainModule.provideIde();
-          await service?.uninstallServer("ide-ruby");
-          await lumine.packages.deactivatePackage("ide");
-          removeProject(managed.rootPath);
-        }
-      },
-    );
+        const service = lumine.packages.getActivePackage("ide")?.mainModule.provideIde();
+        await service?.uninstallServer("ide-ruby");
+        await lumine.packages.deactivatePackage("ide");
+        removeProject(managed.rootPath);
+      }
+    },
+  );
 });

@@ -73,10 +73,9 @@ describe("ide-ruby live test prerequisites", () => {
     const execute = t.mock.method(
       childProcess,
       "execFileSync",
-      (
-        (value) => () =>
-          value
-      )(JSON.stringify({ gemPaths: ["default-gems"], bindir: "ruby-bin" })),
+      globalThis.mockResult.value(
+        JSON.stringify({ gemPaths: ["default-gems"], bindir: "ruby-bin" }),
+      ),
     );
     assert.equal(
       await resolveLiveRuntime({
