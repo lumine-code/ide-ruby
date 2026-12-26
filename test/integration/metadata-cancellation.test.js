@@ -1,8 +1,11 @@
 const { describe, beforeEach, afterEach, it, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { isDeepStrictEqual } = require("node:util");
-const path = require("node:path");
 const fs = require("node:fs");
+const path = require("node:path");
+const { holdBody, verifyMetadataCancellation } = require(
+  path.join(lumine.packages.resolvePackagePath("ide"), "spec", "helpers", "metadata-requests"),
+);
 
 describe("Ruby metadata request lifetime", () => {
   let server, controller;
@@ -18,69 +21,14 @@ describe("Ruby metadata request lifetime", () => {
     await lumine.packages.deactivatePackage("ide-ruby");
     await lumine.packages.deactivatePackage("ide");
   });
-  it("does not fetch for an already cancelled API", async (t) => {
-    const fetch = t.mock.method(global, "fetch", globalThis.mockResult.async(response(metadata)));
-    controller.abort(new Error("cancelled lookup"));
-    await assert.rejects(server.latestServerVersion({ signal: controller.signal }), {
-      message: "cancelled lookup",
-    });
-    assert.equal(fetch.mock.callCount(), 0);
+
+  verifyMetadataCancellation({
+    packageName: "ide-ruby",
+    lookup: (signal) => server.latestServerVersion({ signal }),
+    reader: "json",
+    body: metadata,
   });
-  it("rejects a fetch completing after cancellation", async (t) => {
-    const held = Promise.withResolvers();
-    t.mock.method(global, "fetch", globalThis.mockResult.value(held.promise));
-    const pending = server.latestServerVersion({ signal: controller.signal });
-    controller.abort(new Error("cancelled fetch"));
-    held.resolve(response(metadata));
-    await assert.rejects(pending, { message: "cancelled fetch" });
-  });
-  it("rejects a JSON body completing after cancellation", async (t) => {
-    const held = Promise.withResolvers();
-    let reading = false;
-    t.mock.method(
-      global,
-      "fetch",
-      globalThis.mockResult.async({
-        ok: true,
-        json() {
-          reading = true;
-          return held.promise;
-        },
-      }),
-    );
-    const pending = server.latestServerVersion({ signal: controller.signal });
-    await conditionPromise(() => reading);
-    controller.abort(new Error("cancelled body"));
-    held.resolve(metadata);
-    await assert.rejects(pending, { message: "cancelled body" });
-  });
-  it("keeps the 30-second deadline through body parsing", async (t) => {
-    const timeout = new AbortController(),
-      held = Promise.withResolvers();
-    let reading = false;
-    const deadline = t.mock.method(
-      AbortSignal,
-      "timeout",
-      globalThis.mockResult.value(timeout.signal),
-    );
-    t.mock.method(
-      global,
-      "fetch",
-      globalThis.mockResult.async({
-        ok: true,
-        json() {
-          reading = true;
-          return held.promise;
-        },
-      }),
-    );
-    const pending = server.latestServerVersion({ signal: controller.signal });
-    await conditionPromise(() => reading);
-    timeout.abort(new Error("metadata deadline"));
-    held.resolve(metadata);
-    await assert.rejects(pending, { message: "metadata deadline" });
-    assert.deepEqual(globalThis.callArgs(deadline), [[30000]]);
-  });
+
   it("preserves current HTTP/network and digest validation errors", async (t) => {
     const fetch = t.mock.method(
       global,
@@ -103,9 +51,9 @@ describe("Ruby metadata request lifetime", () => {
       message: /invalid/,
     });
   });
+
   it("does not write staging or call transfers after gem metadata cancellation", async (t) => {
-    const held = Promise.withResolvers();
-    let reading = false;
+    const held = holdBody("json");
     t.mock.method(
       server,
       "resolveRuby",
@@ -120,17 +68,7 @@ describe("Ruby metadata request lifetime", () => {
         },
       }),
     );
-    t.mock.method(
-      global,
-      "fetch",
-      globalThis.mockResult.async({
-        ok: true,
-        json() {
-          reading = true;
-          return held.promise;
-        },
-      }),
-    );
+    t.mock.method(global, "fetch", async () => held.response);
     const mkdir = t.mock.method(fs.promises, "mkdir", async () => {});
     const status = mock.fn(() => {
       if (controller.signal.aborted) throw new Error("expired API invoked");
@@ -146,7 +84,7 @@ describe("Ruby metadata request lifetime", () => {
       api,
       storagePath: path.join(lumine.getConfigDirPath(), "unused-ruby-stage"),
     });
-    await conditionPromise(() => reading);
+    await held.reading;
     controller.abort(new Error("cancelled gem metadata"));
     held.resolve(metadata);
     await assert.rejects(pending, { message: "cancelled gem metadata" });
@@ -156,30 +94,4 @@ describe("Ruby metadata request lifetime", () => {
       !status.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["downloading"])),
     );
   });
-  for (const mode of ["caller cancellation", "adapter withdrawal"]) {
-    it(`cancels real ManagedServers transport on ${mode}`, async (t) => {
-      await lumine.packages.deactivatePackage("ide-ruby");
-      const ide = (await lumine.packages.activatePackage("ide")).mainModule;
-      await lumine.packages.activatePackage("ide-ruby");
-      const managed = ide.ensureManagedServers(),
-        held = Promise.withResolvers();
-      let signal;
-      t.mock.method(global, "fetch", (_url, options) => {
-        signal = options.signal;
-        return held.promise;
-      });
-      const pending = managed.latestVersion(managed.adapterFor("ide-ruby"), {
-        force: true,
-        signal: controller.signal,
-      });
-      await conditionPromise(() => signal);
-      if (mode === "caller cancellation") controller.abort();
-      else await lumine.packages.deactivatePackage("ide-ruby");
-      await assert.rejects(pending);
-      assert.equal(signal.aborted, true);
-      held.resolve(response(metadata));
-      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
-      assert.equal(managed.latest.has("ide-ruby"), false);
-    });
-  }
 });
