@@ -35,7 +35,7 @@ Ruby LSP 0.26.x returns byte columns from some Prism range helpers despite negot
 
 ## Development
 
-Run `npm ci`, `npm run lint`, `npm run format:check`, `npm audit --audit-level=high` and `npm pack --dry-run`. Run `lumine --test spec` for the editor suite. The real protocol and editor tests require Ruby LSP 0.26.11 and RuboCop 1.91.0; set `REQUIRE_RUBY_LSP=1` to make missing prerequisites fail, and `REQUIRE_RUBY_MANAGED_INSTALL=1` to exercise a fresh managed installation. Optional `RUBY_LSP_RUBY_PATH`, `RUBY_LSP_SERVER_PATH` and `RUBY_LSP_GEM_HOME` select isolated test runtimes. CI provisions the package service dependencies explicitly and runs the same tests against Linux Lumine.
+Run `npm ci`, `npm run lint`, `npm run format:check`, `npm audit --audit-level=high` and `npm pack --dry-run`. Run `lumine --test test/integration` for the editor suite. The real protocol and editor tests require Ruby LSP 0.26.11 and RuboCop 1.91.0; set `REQUIRE_RUBY_LSP=1` to make missing prerequisites fail, and `REQUIRE_RUBY_MANAGED_INSTALL=1` to exercise a fresh managed installation. Optional `RUBY_LSP_RUBY_PATH`, `RUBY_LSP_SERVER_PATH` and `RUBY_LSP_GEM_HOME` select isolated test runtimes. CI provisions the package service dependencies explicitly and runs the same tests against Linux Lumine.
 
 ## Contributing
 

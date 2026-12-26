@@ -35,7 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      LUMINE_JASMINE_REPORTER: list
       LUMINE_TEST_PACKAGES: ide language-ruby
       RUBY_LSP_VERSION: 0.26.11
       RUBY_RUBOCOP_VERSION: 1.92.2
@@ -98,7 +97,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/.test-home/packages"
           ln -s "$GITHUB_WORKSPACE/ide" "$GITHUB_WORKSPACE/.test-home/packages/ide"
           ln -s "$GITHUB_WORKSPACE/language-ruby" "$GITHUB_WORKSPACE/.test-home/packages/language-ruby"
-      - name: Run Jasmine specs against the real editor and server
+      - name: Run editor tests against the real editor and server
         working-directory: lumine
         timeout-minutes: 25
-        run: xvfb-run --auto-servernum npm start -- --test ../ide-ruby/spec
+        run: xvfb-run --auto-servernum node script/test-renderer.js ../ide-ruby/test/integration
