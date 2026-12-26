@@ -9,13 +9,6 @@ describe("Ruby metadata request lifetime", () => {
   const version = "0.26.8",
     metadata = { version, sha: "a".repeat(64) };
   const response = (data) => ({ ok: true, json: async () => data });
-  function deferred() {
-    let resolve;
-    const promise = new Promise((done) => {
-      resolve = done;
-    });
-    return { promise, resolve };
-  }
   beforeEach(async () => {
     await lumine.packages.activatePackage("ide-ruby");
     server = require("../../lib/server");
@@ -34,7 +27,7 @@ describe("Ruby metadata request lifetime", () => {
     assert.equal(fetch.mock.callCount(), 0);
   });
   it("rejects a fetch completing after cancellation", async (t) => {
-    const held = deferred();
+    const held = Promise.withResolvers();
     t.mock.method(global, "fetch", globalThis.mockResult.value(held.promise));
     const pending = server.latestServerVersion({ signal: controller.signal });
     controller.abort(new Error("cancelled fetch"));
@@ -42,7 +35,7 @@ describe("Ruby metadata request lifetime", () => {
     await assert.rejects(pending, { message: "cancelled fetch" });
   });
   it("rejects a JSON body completing after cancellation", async (t) => {
-    const held = deferred();
+    const held = Promise.withResolvers();
     let reading = false;
     t.mock.method(
       global,
@@ -63,7 +56,7 @@ describe("Ruby metadata request lifetime", () => {
   });
   it("keeps the 30-second deadline through body parsing", async (t) => {
     const timeout = new AbortController(),
-      held = deferred();
+      held = Promise.withResolvers();
     let reading = false;
     const deadline = t.mock.method(
       AbortSignal,
@@ -111,7 +104,7 @@ describe("Ruby metadata request lifetime", () => {
     });
   });
   it("does not write staging or call transfers after gem metadata cancellation", async (t) => {
-    const held = deferred();
+    const held = Promise.withResolvers();
     let reading = false;
     t.mock.method(
       server,
@@ -169,7 +162,7 @@ describe("Ruby metadata request lifetime", () => {
       const ide = (await lumine.packages.activatePackage("ide")).mainModule;
       await lumine.packages.activatePackage("ide-ruby");
       const managed = ide.ensureManagedServers(),
-        held = deferred();
+        held = Promise.withResolvers();
       let signal;
       t.mock.method(global, "fetch", (_url, options) => {
         signal = options.signal;
